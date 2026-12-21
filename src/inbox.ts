@@ -162,7 +162,8 @@ async function flushLocked(d: Deps, ref: SessionRef): Promise<"delivered" | "que
 /** Re-reads the inbox and drops the batch (delivered) or marks it with the failed attempt; messages queued meanwhile stay. */
 function settleInbox(d: Deps, ref: SessionRef, batch: readonly QueuedMessage[], attempt?: DeliveryAttempt): void {
   const left = [...batch];
-  const rest = d.store.queued(ref).flatMap((m) => {
+  const before = d.store.queued(ref);
+  const rest = before.flatMap((m) => {
     // A held copy can share the sender, timestamp and full text of a later delivery.
     const i = left.findIndex((b) => isDeepStrictEqual(b, m));
     if (i < 0) return [m];
