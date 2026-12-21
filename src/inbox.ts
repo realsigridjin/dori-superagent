@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { DeliveryUncertain, failureDetail } from "./delivery.ts";
 import type { Deps } from "./harness.ts";
 import { Refusal } from "./refusal.ts";
@@ -103,6 +104,13 @@ async function flushLocked(d: Deps, ref: SessionRef): Promise<"delivered" | "que
       ...(first.attempt?.agent !== undefined ? { agent: first.attempt.agent } : {}),
       ...(first.attempt?.pgid !== undefined ? { pgid: first.attempt.pgid } : {}),
     };
+    if (
+      (!into.agent && !into.pgid) ||
+      typed.some((m) => m.attempt?.agent !== into.agent || m.attempt?.pgid !== into.pgid)
+    ) {
+      await holdTyped(d, ref, typed, "the pending input has no single recorded recipient");
+      return typed.length === queued.length ? "held" : "queued";
+    }
     let submitted: Awaited<ReturnType<typeof rt.submitTyped>>;
     try {
       submitted = await rt.submitTyped(ref, into);
@@ -148,7 +156,8 @@ async function flushLocked(d: Deps, ref: SessionRef): Promise<"delivered" | "que
 function settleInbox(d: Deps, ref: SessionRef, batch: readonly QueuedMessage[], attempt?: DeliveryAttempt): void {
   const left = [...batch];
   const rest = d.store.queued(ref).flatMap((m) => {
-    const i = left.findIndex((b) => b.at === m.at && b.from === m.from && b.text === m.text);
+    // A held copy can share the sender, timestamp and full text of a later delivery.
+    const i = left.findIndex((b) => isDeepStrictEqual(b, m));
     if (i < 0) return [m];
     left.splice(i, 1);
     return attempt ? [{ ...m, attempt }] : [];
@@ -192,7 +201,7 @@ async function noticeHeld(d: Deps, ref: SessionRef, batch: readonly QueuedMessag
   const which = batch.map((m) => `from ${m.from} queued ${new Date(m.at).toISOString()}`).join(", ");
   const text =
     `[DELIVERY-AMBIGUOUS ${paneId}] ${batch.length} message(s) (${which}) may or may not have reached the pane; ${why}. ` +
-    `Held and not resent. Check the pane and see dori inbox list ${paneId}: if it did not arrive, dori inbox resend ${paneId} <index>; if it did, dori inbox ack ${paneId} <index>.`;
+    `Held and not resent. Check the pane and see dori inbox list ${paneId}: if it did not arrive, dori inbox resend ${paneId} <selector>; if it did, dori inbox ack ${paneId} <selector>.`;
   try {
     await tellLead(d, text, NOTICE_FROM);
   } catch (err) {
