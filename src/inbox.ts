@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { DeliveryUncertain, failureDetail } from "./delivery.ts";
 import type { Deps } from "./harness.ts";
 import { Refusal } from "./refusal.ts";
@@ -149,7 +150,8 @@ function settleInbox(d: Deps, ref: SessionRef, batch: readonly QueuedMessage[], 
   const left = [...batch];
   const before = d.store.queued(ref);
   const rest = before.flatMap((m) => {
-    const i = left.findIndex((b) => b.at === m.at && b.from === m.from && b.text === m.text);
+    // A held copy can share the sender, timestamp and full text of a later delivery.
+    const i = left.findIndex((b) => isDeepStrictEqual(b, m));
     if (i < 0) return [m];
     left.splice(i, 1);
     return attempt ? [{ ...m, attempt }] : [];

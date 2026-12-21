@@ -33,6 +33,17 @@ test("settling a delivered batch preserves an append made after its final read",
   expect(s.pane.received).toEqual([entry.text, later.text]);
 });
 
+test("an append concurrent with delivery keeps both the held twin and the new suffix", async () => {
+  const s = setup();
+  const held = { ...entry, attempt: { state: "ambiguous" as const, at: 3 } };
+  s.d.store.enqueue(ref, held);
+  s.d.store.enqueue(ref, entry);
+  concurrentWriter(s.d.store);
+  expect(await flushInbox(s.d, ref)).toBe("delivered");
+  expect(s.pane.received).toEqual([entry.text]);
+  expect(s.d.store.queued(ref)).toEqual([held, later]);
+});
+
 for (const action of ["ack", "resend", "drop", "drop-all"]) {
   test(action + " preserves a concurrent append outside the selected snapshot", async () => {
     const s = setup();
