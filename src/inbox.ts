@@ -78,6 +78,16 @@ export async function flushInbox(d: Deps, from: SessionRef): Promise<"delivered"
   }
 }
 
+export function unverifiedInput(messages: readonly QueuedMessage[]): boolean {
+  if (messages.some((m) => m.attempt?.pendingInput)) return true;
+  const typed = messages.filter((m) => m.attempt?.state === "typed");
+  const into = typed[0]?.attempt;
+  return (
+    !!into &&
+    ((!into.agent && !into.pgid) || typed.some((m) => m.attempt?.agent !== into.agent || m.attempt?.pgid !== into.pgid))
+  );
+}
+
 async function flushLocked(d: Deps, ref: SessionRef): Promise<"delivered" | "queued" | "no-agent" | "held"> {
   // Re-read under the lock: the flush that held it may have delivered these meanwhile.
   const all = d.store.queued(ref);
@@ -88,7 +98,7 @@ async function flushLocked(d: Deps, ref: SessionRef): Promise<"delivered" | "que
   const { status } = await rt.probe(ref);
   // Before the held check, so a gone session with only held messages says so instead of delivery-ambiguous forever (#108).
   if (status === "gone") throw new Refusal(`pane ${refText(ref)} is gone; ${all.length} message(s) kept in its inbox`);
-  if (queued.length === 0) return "held";
+  if (queued.length === 0 || all.some((m) => m.attempt?.pendingInput)) return "held";
   const typed = queued.filter((m) => m.attempt?.state === "typed");
   if (status === "shell") {
     // The agent the text was typed into is gone from the session: an Enter later would go to another agent's empty input.
@@ -104,10 +114,7 @@ async function flushLocked(d: Deps, ref: SessionRef): Promise<"delivered" | "que
       ...(first.attempt?.agent !== undefined ? { agent: first.attempt.agent } : {}),
       ...(first.attempt?.pgid !== undefined ? { pgid: first.attempt.pgid } : {}),
     };
-    if (
-      (!into.agent && !into.pgid) ||
-      typed.some((m) => m.attempt?.agent !== into.agent || m.attempt?.pgid !== into.pgid)
-    ) {
+    if (unverifiedInput(typed)) {
       await holdTyped(d, ref, typed, "the pending input has no single recorded recipient");
       return typed.length === queued.length ? "held" : "queued";
     }
@@ -191,7 +198,7 @@ async function recordUncertain(
 
 /** Typed text whose agent left or changed (#108): it may sit in a lost input, so it is held like an ambiguous batch. */
 async function holdTyped(d: Deps, ref: SessionRef, typed: readonly QueuedMessage[], why: string): Promise<void> {
-  settleInbox(d, ref, typed, { at: d.now(), state: "ambiguous", detail: why });
+  settleInbox(d, ref, typed, { at: d.now(), state: "ambiguous", detail: why, pendingInput: true });
   await noticeHeld(d, ref, typed, why);
 }
 

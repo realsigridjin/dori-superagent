@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 import { main } from "../src/cli.ts";
-import { flushInbox } from "../src/inbox.ts";
+import { flushInbox, send } from "../src/inbox.ts";
+import { sendToShell } from "../src/inbox-held.ts";
+import { migrate } from "../src/migrate.ts";
+import { migrateWorld, OLD } from "./migrate-setup.ts";
 import { href } from "./fake.ts";
-import { captureIo, setup } from "./inbox-setup.ts";
+import { captureIo, NOT_READY, setup } from "./inbox-setup.ts";
 
 const ref = href("w1:p2");
 const message = (text: string, held = true) => ({
@@ -84,3 +87,38 @@ for (const batch of [[{}], [{ agent: "pi", pgid: 101 }, {}], [{ agent: "pi" }, {
     expect(s.notices()).toHaveLength(1);
   });
 }
+
+const anonymous = { at: 1, from: "cli", text: "legacy", attempt: { at: 2, state: "typed" as const } };
+
+test("a later flush or send cannot submit unresolved legacy input", async () => {
+  const s = setup();
+  s.w.promptFails.set(ref.id, NOT_READY);
+  s.d.store.saveInbox(ref, [anonymous, message("queued", false)]);
+  await flushInbox(s.d, ref);
+  await flushInbox(s.d, ref);
+  expect(await send(s.d, ref.id, "later", "cli")).toBe("QUEUED");
+  expect(s.count(ref.id, "pane", "send-text")).toBe(0);
+  expect(s.count(ref.id, "pane", "send-keys")).toBe(0);
+  expect(s.notices()).toHaveLength(1);
+  expect(s.d.store.queued(ref).map((m) => m.text)).toEqual(["legacy", "queued", "later"]);
+  const chosen = await listed(s, 1);
+  await captureIo(() => main(["inbox", "ack", ref.id, chosen], s.d));
+  expect(await flushInbox(s.d, ref)).toBe("delivered");
+  expect(s.count(ref.id, "pane", "send-keys")).toBe(1);
+});
+
+test("an explicit shell send does not submit unknown input already in the pane", async () => {
+  const s = setup();
+  s.pane.status = "shell";
+  s.d.store.saveInbox(ref, [anonymous]);
+  await expect(sendToShell(s.d, ref.id, "new", "cli")).rejects.toThrow(/input/);
+  expect(s.count(ref.id, "pane", "send-keys")).toBe(0);
+});
+
+test("checkpoint requests defer while a pane contains anonymous input", async () => {
+  const { d, opts, lines, pane } = migrateWorld();
+  d.store.saveInbox(OLD, [anonymous]);
+  await migrate(d, { lane: "k" }, opts());
+  expect(lines).toEqual(["DEFERRED k blocked"]);
+  expect(pane.received).toHaveLength(0);
+});

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { QueuedMessage } from "./store-types.ts";
 import type { Deps } from "./harness.ts";
-import { send, type SendResult } from "./inbox.ts";
+import { send, type SendResult, unverifiedInput } from "./inbox.ts";
 import { refText } from "./refs.ts";
 import { Refusal } from "./refusal.ts";
 import type { SessionRef } from "./runtime/types.ts";
@@ -16,6 +16,9 @@ export async function sendToShell(d: Deps, target: string, text: string, from: s
   const ref = resolveTarget(d, target);
   const rt = d.runtimes.for(ref);
   if ((await rt.probe(ref)).status !== "shell") return send(d, target, text, from);
+  const inbox = d.store.queued(ref);
+  if (unverifiedInput(inbox) || inbox.some((m) => m.attempt?.state === "typed"))
+    throw new Refusal(`check unresolved input before sending to the shell (see dori inbox list ${target})`);
   if (await rt.typeIntoShell(ref, text)) return "DELIVERED";
   d.store.enqueue(ref, { at: d.now(), from, text });
   return "QUEUED";
