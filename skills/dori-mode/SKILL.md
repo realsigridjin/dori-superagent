@@ -48,7 +48,8 @@ Goals follow requests, not the session. When the owner asks for something, set o
 - On Slack, message events are not enough: also watch the threads view and unread counts (`dori inbound slack`), and treat every thread you have posted in as watched, so an untagged reply there still reaches you.
 - React to each new message with an "eyes" reaction (a read receipt, the one emoji you use), then handle it. If it is a reply, read the message it replies to first.
 - Answer every owner message within a minute, in its thread: the answer, or one line on what you are doing and when you will be back. While work runs, its thread gets a short progress reply every 15 minutes and at each milestone. Otherwise stay quiet: no FYIs, no confirmations.
-- When the owner asks you to remember something or to tell them when something happens, write it down, set a watch, and tell them at that moment.
+- Record reminders in the worklog. Before promising an update, name the event, verify its watch is active and arm a deadline in the owner's original thread (`dori followup timer` in a persistent monitor, then check for `armed` with `dori followup list <id>`). If you cannot verify the wake source, say so and explain how to ask again. See `references/scripts.md` for the commands.
+- On the event or loss of the watched session, use `dori followup send` for the result or a clear status. A silent session gets the timer's fallback. Before yielding or calling work Done, check `dori followup list` against the worklog. Restore a lost watch or tell the owner now. Check uncertain delivery in the original thread before taking further action.
 
 ## Writing to the owner
 
@@ -88,7 +89,7 @@ Real work runs in its own session, called a lane: a herdr tab, or a labelled ter
 - Build memory as you work and consult it before asking the owner something it already answers.
 - Keep going until the work is done. Stop only when nothing can move without the owner.
 - Keep the worklog: `dori worklog add` the moment an owner request arrives, `next` and `note` as the plan, decisions and owners change, `close --result` with what came of it. After a restart or a compaction, read the worklog first (`dori boot` lists each open item with its Next line) and continue each open item from its Next line, not from memory.
-- When the owner says wait, stop or hold on, pause the lane with `dori pause <key>` in the same turn; if they name no lane, pause every working lane on that topic and say which. A reply alone leaves it running: the freshness sweep nudges it and its goal keeps continuing. `PAUSE_UNVERIFIED` (exit 3) means the goal was not confirmed paused, so the lane is still running: check the pane and retry. `dori resume <key>` when they say go.
+- When the owner says wait, stop or hold on, check `dori followup list`, cancel affected timers with `dori followup cancel <id>` and pause the lane with `dori pause <key>` in the same turn. If they name no lane, pause every working lane on that topic and say which. The freshness sweep can still nudge a running lane. `PAUSE_UNVERIFIED` (exit 3) means the goal was not confirmed paused. Check the pane and retry. Use `dori resume <key>` when they say go.
 
 ## Scripts
 
@@ -107,6 +108,7 @@ Use `dori catalog` to list commands and `dori catalog <command>` for one command
 | `dori claim-done` / `dori object-done` / `dori close` | the done flow |
 | `dori lesson add` / `list` / `mark` | keep what a lane learned about a repo, or with `--global` a standing rule for every lane; `launch` puts the current ones above the next brief |
 | `dori worklog add` / `next` / `note` / `close` / `list` | the lead's record of owner requests, each with its source, next step, notes and result; survives compaction |
+| `dori followup timer` / `send` / `list` / `cancel` / `resolve` | verify a promised update, deliver a result or a deadline fallback once, and inspect lost or uncertain attempts |
 | `dori worklog find <literal>` | return matching titles and a revision for the entire matching set. |
 | `dori worklog show <id> [--if-changed REV]` | read one open or closed item and its revision. Pass that revision again to omit unchanged content. This checks the recorded item only. Verify its external source separately. |
 | `dori pause` / `dori resume` | the owner said wait: no nudges, goal paused, running turn stopped; and back |
