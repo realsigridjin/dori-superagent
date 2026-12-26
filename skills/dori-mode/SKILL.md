@@ -48,8 +48,12 @@ Goals follow requests, not the session. When the owner asks for something, set o
 - On Slack, message events are not enough: also watch the threads view and unread counts (`dori inbound slack`), and treat every thread you have posted in as watched, so an untagged reply there still reaches you.
 - React to each new message with an "eyes" reaction (a read receipt, the one emoji you use), then handle it. If it is a reply, read the message it replies to first.
 - Answer every owner message within a minute, in its thread: the answer, or one line on what you are doing and when you will be back. While work runs, its thread gets a short progress reply every 15 minutes and at each milestone. Otherwise stay quiet: no FYIs, no confirmations.
-- Record reminders in the worklog. Before promising an update, name the event, verify its watch is active and arm a deadline in the owner's original thread (`dori followup timer` in a persistent monitor, then check for `armed` with `dori followup list <id>`). If you cannot verify the wake source, say so and explain how to ask again. See `references/scripts.md` for the commands.
-- On the event or loss of the watched session, use `dori followup send` for the result or a clear status. A silent session gets the timer's fallback. Before yielding or calling work Done, check `dori followup list` against the worklog. Restore a lost watch or tell the owner now. Check uncertain delivery in the original thread before taking further action.
+- When the owner asks you to remember something or to tell them when something happens, write it down, set a watch, and tell them at that moment.
+
+## Promised updates
+
+- Record the reminder in the worklog. Before promising an update, verify the watch and arm a deadline in the owner's original thread with `dori followup timer` in a persistent monitor. Check for `armed` with `dori followup list <id>`. If the watch or timer is unverified, explain what the owner can check. See `references/scripts.md`.
+- Use `dori followup send` for the result or a status if the watched session disappears. A silent session gets the timer's fallback. Check `dori followup list` against the worklog before yielding or marking the work done. Restore lost watches or tell the owner. Verify uncertain delivery in the original thread before taking further action.
 
 ## Writing to the owner
 
